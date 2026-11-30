@@ -81,6 +81,7 @@ export function Masthead() {
               </Link>
             );
           })}
+          <a href="https://betterallen.org">BetterAllen.org</a>
         </div>
       </nav>
     </header>
