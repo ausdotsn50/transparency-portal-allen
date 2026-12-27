@@ -9,6 +9,12 @@ export function php(n: number | null | undefined): string {
   return '₱' + v.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: 1 }) + suffix;
 }
 
+/** Three figures at most, no peso sign, for a narrow chart column: 1.22B, 74.1M, 888M. */
+export function phpTight(n: number | null | undefined): string {
+  if (n == null || !Number.isFinite(n)) return '—';
+  return new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 }).format(n);
+}
+
 /** Exact pesos: ₱4,744,932,000. */
 export function phpFull(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return '—';
@@ -36,4 +42,9 @@ export function date(iso: string): string {
   return Number.isNaN(d.getTime())
     ? iso
     : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Manila' });
+}
+
+/** A short label from the API without its middot: "Lone · serves only this district" is "Lone: serves only this district". Not for disclaimers. */
+export function labelText(text: string): string {
+  return text.replace(/\s*·\s*/g, ': ');
 }

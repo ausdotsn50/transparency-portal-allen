@@ -29,14 +29,14 @@ async function main() {
   const problems = configProblems(config);
   const warnings: string[] = [];
   const api = createClient(env.VITE_API_BASE || config.api || DEFAULT_API);
-  console.log(`${config.name} (${config.kind}) · API ${api.base}\n`);
+  console.log(`${config.name} (${config.kind}) | API ${api.base}\n`);
 
   const scope = await resolveScope(api, config);
 
   console.log('Queries');
   for (const q of scope.queries) {
     const what = q.kind === 'office' ? `office "${q.label}"` : `title names "${q.label}" (q=${q.params.q})`;
-    const kept = q.region ? ` · ${count(q.kept)} kept in region ${q.region} or giving no region` : '';
+    const kept = q.region ? `, ${count(q.kept)} kept in region ${q.region} or giving no region` : '';
     console.log(`  ${q.dataset.padEnd(5)} ${what}: ${count(q.total)}${kept}`);
     if (q.kind === 'office') {
       if (q.total === 0) problems.push(`office "${q.label}" matches no DPWH line. Use the name as published: npm run setup -- --list-offices`);
@@ -77,7 +77,7 @@ async function main() {
   for (const id of config.scope.districts ?? []) {
     try {
       const d = await api.district(id);
-      console.log(`  district ${d.data.label} · ${d.data.attribution.label}`);
+      console.log(`  district ${d.data.label}: ${d.data.attribution.label}`);
     } catch {
       problems.push(`district "${id}" is not in the API. List them: npm run setup -- --list-districts`);
     }

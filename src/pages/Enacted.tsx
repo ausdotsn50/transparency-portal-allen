@@ -5,15 +5,17 @@
  * - every program, activity or project in any department whose name names one
  *   of the portal's places, with its appropriation in each year.
  */
+import { Button } from '@bettergov/kapwa/button';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import type { DistrictCard, DistrictOffice, Envelope } from '../api/types';
 import { GAA_YEARS } from '../api/types';
 import { shortNameOf } from '../config';
-import { Await, Disclaimers, External } from '../components/Bits';
-import { PageHead } from '../components/Chrome';
+import { Await, Disclaimers, External, Sep } from '../components/Bits';
+import { Card, CardContent } from '../components/Card';
+import { PageFrame } from '../components/PageFrame';
 import { downloadText } from '../lib/csv';
-import { count, php, phpFull, plural } from '../lib/format';
+import { count, php, phpFull, phpTight, plural, labelText } from '../lib/format';
 import { departmentShort, gaaCsv, gaaYearTotals, hasYear, loadGaa, type GaaResult, type GaaRow } from '../lib/gaa';
 import { usePortal, type Async } from '../lib/portal-context';
 import { useTitle } from '../lib/use-title';
@@ -25,7 +27,7 @@ const LAST = GAA_YEARS[GAA_YEARS.length - 1];
 export default function Enacted() {
   const { config, client, districts } = usePortal();
   const name = shortNameOf(config);
-  useTitle(`Enacted budgets ${FIRST}–${LAST} · ${name}`);
+  useTitle(`Enacted budgets ${FIRST}–${LAST} | ${name}`);
   const places = config.scope.places ?? [];
 
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -51,21 +53,20 @@ export default function Enacted() {
 
   const placeList = places.map((p) => p.label).join(', ');
   return (
-    <main className="page main">
-      <PageHead
-        eyebrow={<>GAA<span className="sep">·</span>FY {FIRST}–{LAST}<span className="sep">·</span>{name}</>}
-        title={
-          state.status === 'ready'
-            ? `${plural(state.value.rows.length, 'program and project', 'programs and projects')} in the ${FIRST}–${LAST} budgets name ${placeList}`
-            : `${name} in the enacted budgets, ${FIRST}–${LAST}`
-        }
-      >
-        <p>
+    <PageFrame
+      crumb={`Budgets ${FIRST}–${LAST}`}
+      title={
+        state.status === 'ready' && state.value.rows.length > 0
+          ? `${plural(state.value.rows.length, 'program and project', 'programs and projects')} in the ${FIRST}–${LAST} budgets name ${placeList}`
+          : `${name} in the enacted budgets, ${FIRST}–${LAST}`
+      }
+      lede={
+        <>
           The General Appropriations Act (GAA) is the budget Congress passes and the President signs each year: the authority to
           spend, not the money spent. These are the budgets for {FIRST} to {LAST}; the 2027 budget is still a bill.
-        </p>
-      </PageHead>
-
+        </>
+      }
+    >
       <OfficeHistories />
 
       {places.length === 0 ? (
@@ -76,20 +77,31 @@ export default function Enacted() {
       ) : state.status === 'loading' ? (
         <div className="state" role="status">
           <span className="spinner" aria-hidden="true" /> Searching every department’s programs for {placeList}
-          {progress && progress.total > 0 && <> · {count(progress.done)} of {count(progress.total)}</>}…
+          {progress && progress.total > 0 && <>, {count(progress.done)} of {count(progress.total)}</>}…
         </div>
       ) : state.status === 'error' ? (
         <div className="state state-error" role="alert">
           <p><strong>Could not load the enacted budgets.</strong> {state.error.message}</p>
-          <button type="button" className="button" onClick={() => { setState({ status: 'loading' }); setAttempt((n) => n + 1); }}>Try again</button>
+          <Button type="button" variant="outline" onClick={() => { setState({ status: 'loading' }); setAttempt((n) => n + 1); }}>Try again</Button>
         </div>
+      ) : state.value.rows.length === 0 ? (
+        <section className="section" aria-labelledby="gaa-none-h">
+          <div className="section-intro">
+            <h2 id="gaa-none-h" className="section-h">Programs that name {placeList}</h2>
+            <p className="section-lede">
+              No program name matched {places.map((p) => `“${p.q ?? p.label}”`).join(', ')} in the {count(state.value.searched)} departments
+              searched. Money for {placeList} can still be there, under a name that is written differently or that does not say
+              where the project is.
+            </p>
+          </div>
+        </section>
       ) : (
         <Programs result={state.value} placeList={placeList} />
       )}
 
       <section className="section" aria-labelledby="gaa-notes-h">
         <h2 id="gaa-notes-h" className="section-h">Reading these figures</h2>
-        <ul className="plain-list fine-list">
+        <ul className="plain-list cols">
           <li>Amounts are the appropriations in each year’s GAA, in pesos. The GAA publishes them in thousands.</li>
           {places.length > 0 && (
             <>
@@ -101,7 +113,7 @@ export default function Enacted() {
           <li>The 2027 figures are the NEP and the House bill, not law. They are shown beside the enacted years, never added to them.</li>
         </ul>
       </section>
-    </main>
+    </PageFrame>
   );
 }
 
@@ -137,10 +149,10 @@ function OfficeHistoryList({ list }: { list: Envelope<DistrictCard>[] }) {
         <span><i className="sw sw-nep" /> 2027 NEP, whole office</span>
         <span><i className="sw sw-house" /> 2027 House bill, named projects only</span>
       </p>
-      <div className="hgrid">
+      <div className={`hgrid${offices.length === 1 ? ' one' : ''}`}>
         {offices.map((o) => <OfficeHistory key={o.id} office={o} />)}
       </div>
-      <Disclaimers items={officeDisclaimer} compact />
+      <Disclaimers items={officeDisclaimer} />
     </section>
   );
 }
@@ -158,15 +170,19 @@ function OfficeHistory({ office }: { office: DistrictOffice }) {
   ];
   const max = Math.max(1, ...bars.map((b) => b.v?.php ?? 0));
   return (
-    <article className="hcard" id={office.id}>
-      <header>
+    <Card id={office.id}>
+      <CardContent>
+      <header className="card-head">
         <h3>DPWH {office.name}</h3>
-        <span className={`tag tier tier-${office.tier}`}>{office.tier_text}</span>
+        <span className={`tag tier tier-${office.tier}`}>{labelText(office.tier_text)}</span>
       </header>
       <div className="bars" role="img" aria-label={`Budget by year: ${bars.map((b) => `${b.label} ${b.v?.php != null ? phpFull(b.v.php) : 'not found'}`).join('; ')}`}>
         {bars.map((b) => (
           <div key={b.key} className={`bar-col k-${b.kind}`} title={b.v?.php != null ? `${b.v.stage_label} ${b.key.slice(0, 4)}: ${phpFull(b.v.php)} (${b.v.scope})` : 'The office was not found that year'}>
-            <span className="bar-v num">{b.v?.php != null ? php(b.v.php).replace('₱', '') : '—'}</span>
+            <span className="bar-v num">
+              <span className="max-sm:hidden">{php(b.v?.php).replace('₱', '')}</span>
+              <span className="sm:hidden">{phpTight(b.v?.php)}</span>
+            </span>
             <span className="bar-track"><span className="bar-fill" style={{ height: `${((b.v?.php ?? 0) / max) * 100}%` }} /></span>
             <span className="bar-x">{b.label}</span>
           </div>
@@ -178,7 +194,8 @@ function OfficeHistory({ office }: { office: DistrictOffice }) {
       {office.co_served_districts.length > 0 && (
         <p className="fine">Whole office, shared with {office.co_served_districts.map((d) => d.label).join('; ')}; not split.</p>
       )}
-    </article>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -241,18 +258,21 @@ function Programs({ result, placeList }: { result: GaaResult; placeList: string 
             <button
               key={t.year}
               type="button"
-              className={`ycell${year === t.year ? ' active' : ''}`}
+              className="tile"
               aria-pressed={year === t.year}
               onClick={() => setParam('year', year === t.year ? '' : String(t.year))}
             >
               <span className="label">{t.year}</span>
               <span className="ybar"><span style={{ height: `${(t.amount / maxTotal) * 100}%` }} /></span>
               <span className="yv num">{php(t.amount)}</span>
-              <span className="ysub">{plural(t.programs, 'program')} funded</span>
+              <span className="label">{plural(t.programs, 'program')} funded</span>
             </button>
           ))}
         </div>
-        <p className="fine">Each year’s total covers only that year’s programs that name {placeList}. Years are shown side by side, not added up.</p>
+        <div className="fine notes">
+          <p>Each year’s total covers only that year’s programs that name {placeList}.</p>
+          <p>Years are shown side by side, not added up.</p>
+        </div>
       </section>
 
       <section className="section" id="programs" aria-labelledby="gaa-list-h">
@@ -260,9 +280,9 @@ function Programs({ result, placeList }: { result: GaaResult; placeList: string 
           <h2 id="gaa-list-h" className="section-h">
             {narrowed ? `${count(filtered.length)} of ${plural(all.length, 'program')}` : `Every program and project (${count(all.length)})`}
           </h2>
-          <button type="button" className="button button-quiet" onClick={() => downloadText(`${config.id}-gaa-${FIRST}-${LAST}.csv`, gaaCsv(filtered))}>
+          <Button type="button" variant="outline" onClick={() => downloadText(`${config.id}-gaa-${FIRST}-${LAST}.csv`, gaaCsv(filtered))}>
             Download CSV{narrowed ? ` (${count(filtered.length)})` : ''}
-          </button>
+          </Button>
         </div>
         <div className="toolbar">
           <label className="field field-grow">
@@ -287,13 +307,13 @@ function Programs({ result, placeList }: { result: GaaResult; placeList: string 
         {narrowed && (
           <p className="filter-sums">
             {year ? <>{year}: {php(filtered.reduce((a, r) => a + (r.years[String(year)]?.amount ?? 0), 0))} across these {count(filtered.length)}</> : <>{count(filtered.length)} shown</>}
-            <span className="sep">·</span>
-            <button type="button" className="link-button" onClick={() => { setParams(new URLSearchParams(), { replace: true }); setShown(PAGE); }}>Clear filters</button>
+            <Sep />
+            <button type="button" className="text-link" onClick={() => { setParams(new URLSearchParams(), { replace: true }); setShown(PAGE); }}>Clear filters</button>
           </p>
         )}
 
         {filtered.length > 0 && (
-          <div className="table gtable" role="table" aria-label="Programs and projects, by year">
+          <div className="data-table gtable" role="table" aria-label="Programs and projects, by year">
             <div className="tr th" role="row">
               <span role="columnheader">Program or project</span>
               {GAA_YEARS.map((y) => <span role="columnheader" key={y} className={`r${year === y ? ' ycol' : ''}`}>{y}</span>)}
@@ -305,8 +325,8 @@ function Programs({ result, placeList }: { result: GaaResult; placeList: string 
         {filtered.length > shown && (
           <div className="more">
             <span className="muted">Showing {count(shown)} of {count(filtered.length)}</span>
-            <button type="button" className="button" onClick={() => setShown((n) => n + PAGE)}>Show {count(Math.min(PAGE, filtered.length - shown))} more</button>
-            <button type="button" className="button button-quiet" onClick={() => setShown(filtered.length)}>Show all</button>
+            <Button type="button" variant="outline" onClick={() => setShown((n) => n + PAGE)}>Show {count(Math.min(PAGE, filtered.length - shown))} more</Button>
+            <Button type="button" variant="outline" onClick={() => setShown(filtered.length)}>Show all</Button>
           </div>
         )}
         {result.queries.some((x) => x.truncated) && (

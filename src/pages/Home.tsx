@@ -1,10 +1,12 @@
+import { Button } from '@bettergov/kapwa/button';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { BridgeGroup, DatasetInfo, Disclaimer, GroupInfo } from '../api/types';
 import { BRIDGE_GROUPS } from '../api/types';
 import { shortNameOf, type DatasetKey } from '../config';
-import { Await, Disclaimers, ReasonTags, StatusChip } from '../components/Bits';
-import { PageHead } from '../components/Chrome';
+import { Await, Disclaimers, ReasonTags, Sep, StatusChip } from '../components/Bits';
+import { Card, CardContent } from '../components/Card';
+import { PageFrame } from '../components/PageFrame';
 import OfficesSection from '../components/OfficesSection';
 import { projectsCsv, downloadText } from '../lib/csv';
 import { count, php, phpDelta, plural } from '../lib/format';
@@ -24,15 +26,18 @@ const SORTS: Record<Sort, { label: string; cmp: (a: ScopedProject, b: ScopedProj
 
 export default function Home() {
   const { scope, overview, config } = usePortal();
-  useTitle(`Every FY 2027 project · ${shortNameOf(config)}`);
+  useTitle(`Every FY 2027 project | ${shortNameOf(config)}`);
   const datasets = overview.status === 'ready' ? overview.value.data.datasets : [];
+  if (scope.status === 'ready') return <Projects scope={scope.value} datasets={datasets} />;
   return (
-    <main className="page main">
-      <Await state={scope} what="projects">
-        {(s) => <Projects scope={s} datasets={datasets} />}
-      </Await>
-    </main>
+    <PageFrame eyebrow={<Eyebrow />} title={`${shortNameOf(config)} in the 2027 budget`}>
+      <Await state={scope} what="projects">{() => null}</Await>
+    </PageFrame>
   );
+}
+
+function Eyebrow() {
+  return <>FY 2027<Sep />NEP and House Bill 10858</>;
 }
 
 /** Group wording from the API (label, sub, help), falling back to the row's own label. */
@@ -118,14 +123,11 @@ function Projects({ scope, datasets }: { scope: ScopeResult; datasets: DatasetIn
   const narrowed = filtered.length !== all.length;
 
   return (
-    <>
-      <PageHead
-        eyebrow={<>FY 2027<span className="sep">·</span>NEP and House Bill 10858<span className="sep">·</span>{name}</>}
-        title={`${plural(summary.rows, 'project')} for ${name} in the 2027 budget`}
-      >
-        <Lede summary={summary} />
-      </PageHead>
-
+    <PageFrame
+      eyebrow={<Eyebrow />}
+      title={`${plural(summary.rows, 'project')} for ${name} in the 2027 budget`}
+      lede={<Lede summary={summary} />}
+    >
       <Stats summary={summary} programName={programName} />
 
       <OfficesSection />
@@ -141,7 +143,7 @@ function Projects({ scope, datasets }: { scope: ScopeResult; datasets: DatasetIn
               <button
                 key={g}
                 type="button"
-                className={`group-tile${active ? ' active' : ''}`}
+                className="tile"
                 disabled={!cell.rows}
                 aria-pressed={active}
                 title={info.help}
@@ -162,9 +164,9 @@ function Projects({ scope, datasets }: { scope: ScopeResult; datasets: DatasetIn
           <h2 id="list-h" className="section-h">
             {narrowed ? `${count(filtered.length)} of ${plural(all.length, 'project')}` : `Every project (${count(all.length)})`}
           </h2>
-          <button type="button" className="button button-quiet" onClick={() => downloadText(`${config.id}-fy2027-projects.csv`, projectsCsv(filtered))}>
+          <Button type="button" variant="outline" onClick={() => downloadText(`${config.id}-fy2027-projects.csv`, projectsCsv(filtered))}>
             Download CSV{narrowed ? ` (${count(filtered.length)})` : ''}
-          </button>
+          </Button>
         </div>
 
         <div className="toolbar">
@@ -219,9 +221,9 @@ function Projects({ scope, datasets }: { scope: ScopeResult; datasets: DatasetIn
         {narrowed && (
           <p className="filter-sums">
             These {count(filtered.length)}: NEP {php(filteredSummary.nep.php)} on {count(filteredSummary.nep.rows)}
-            <span className="sep">·</span>House bill {php(filteredSummary.house.php)} on {count(filteredSummary.house.rows)}
-            <span className="sep">·</span>
-            <button type="button" className="link-button" onClick={() => { setParams(new URLSearchParams(), { replace: true }); setShown(PAGE); }}>
+            <Sep />House bill {php(filteredSummary.house.php)} on {count(filteredSummary.house.rows)}
+            <Sep />
+            <button type="button" className="text-link" onClick={() => { setParams(new URLSearchParams(), { replace: true }); setShown(PAGE); }}>
               Clear filters
             </button>
           </p>
@@ -233,19 +235,19 @@ function Projects({ scope, datasets }: { scope: ScopeResult; datasets: DatasetIn
         {filtered.length > shown && (
           <div className="more">
             <span className="muted">Showing {count(shown)} of {count(filtered.length)}</span>
-            <button type="button" className="button" onClick={() => setShown((n) => n + PAGE)}>Show {count(Math.min(PAGE, filtered.length - shown))} more</button>
-            <button type="button" className="button button-quiet" onClick={() => setShown(filtered.length)}>Show all</button>
+            <Button type="button" variant="outline" onClick={() => setShown((n) => n + PAGE)}>Show {count(Math.min(PAGE, filtered.length - shown))} more</Button>
+            <Button type="button" variant="outline" onClick={() => setShown(filtered.length)}>Show all</Button>
           </div>
         )}
 
-        <p className="fine">
-          Amounts are in pesos, as each document publishes them. A dash means that document has no such line. The NEP
-          and the House bill are two versions of one budget: their totals are compared, never added.
-        </p>
+        <div className="fine notes">
+          <p>Amounts are in pesos, as each document publishes them. A dash means that document has no such line.</p>
+          <p>The NEP and the House bill are two versions of one budget: their totals are compared, never added.</p>
+        </div>
       </section>
 
-      <Disclaimers items={disclaimers} compact />
-    </>
+      <Disclaimers items={disclaimers} />
+    </PageFrame>
   );
 }
 
@@ -269,7 +271,7 @@ function Lede({ summary }: { summary: Summary }) {
   const added = summary.groups.house_only.rows;
   const dropped = summary.groups.nep_only.rows;
   return (
-    <p>
+    <>
       The NEP lists {count(summary.nep.rows)} of them, for {php(summary.nep.php)}; the House bill lists{' '}
       {count(summary.house.rows)}, for {php(summary.house.php)}.{' '}
       {added || dropped ? (
@@ -280,7 +282,7 @@ function Lede({ summary }: { summary: Summary }) {
       ) : (
         <>Every project is in both.</>
       )}
-    </p>
+    </>
   );
 }
 
@@ -288,29 +290,37 @@ function Stats({ summary, programName }: { summary: Summary; programName: (k: Da
   const programs = (Object.entries(summary.byDataset) as [DatasetKey, { rows: number }][])
     .sort((a, b) => b[1].rows - a[1].rows)
     .map(([k, c]) => `${programName(k)} ${count(c.rows)}`)
-    .join(' · ');
+    .join(', ');
   return (
     <dl className="stats">
-      <div>
+      <Card>
+        <CardContent>
         <dt className="label">Projects</dt>
         <dd className="stat num">{count(summary.rows)}</dd>
         <dd className="stat-sub">{programs || 'none'}</dd>
-      </div>
-      <div>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent>
         <dt className="label">NEP</dt>
         <dd className="stat num">{php(summary.nep.php)}</dd>
-        <dd className="stat-sub">{plural(summary.nep.rows, 'project')} · the budget the President submits</dd>
-      </div>
-      <div>
+        <dd className="stat-sub">{plural(summary.nep.rows, 'project')}, the budget the President submits</dd>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent>
         <dt className="label">House bill</dt>
         <dd className="stat num stat-accent">{php(summary.house.php)}</dd>
-        <dd className="stat-sub">{plural(summary.house.rows, 'project')} · compared with the NEP, not added</dd>
-      </div>
-      <div>
+        <dd className="stat-sub">{plural(summary.house.rows, 'project')}, compared with the NEP, not added</dd>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent>
         <dt className="label">In the House bill only</dt>
         <dd className="stat num">{count(summary.groups.house_only.rows)}</dd>
-        <dd className="stat-sub">{php(summary.groups.house_only.house_php)} · insertion candidates</dd>
-      </div>
+        <dd className="stat-sub">{php(summary.groups.house_only.house_php)}, insertion candidates</dd>
+        </CardContent>
+      </Card>
     </dl>
   );
 }
@@ -318,7 +328,7 @@ function Stats({ summary, programName }: { summary: Summary; programName: (k: Da
 function ProjectTable({ rows, programName }: { rows: ScopedProject[]; programName: (k: DatasetKey) => string }) {
   if (!rows.length) return null;
   return (
-    <div className="table" role="table" aria-label="Projects">
+    <div className="data-table" role="table" aria-label="Projects">
       <div className="tr th" role="row">
         <span role="columnheader">Project</span>
         <span role="columnheader">Status</span>

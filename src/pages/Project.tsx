@@ -1,9 +1,12 @@
+import { ArrowUpRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import type { Envelope, ProjectDetail, Version } from '../api/types';
 import { DATASET_KEYS, shortNameOf, type DatasetKey } from '../config';
-import { Await, Disclaimers, External, ReasonTags, StatusChip } from '../components/Bits';
-import { phpDelta, phpFull } from '../lib/format';
+import { Await, Disclaimers, External, ReasonTags, Sep, StatusChip } from '../components/Bits';
+import { Card, CardContent } from '../components/Card';
+import { Breadcrumbs, NotFound } from '../components/PageFrame';
+import { labelText, phpDelta, phpFull } from '../lib/format';
 import { usePortal, type Async } from '../lib/portal-context';
 import { projectKey } from '../lib/scope';
 import { reportHref } from '../lib/report';
@@ -37,16 +40,12 @@ export default function Project() {
   }, [client, dataset, id, key, valid]);
 
   if (!valid) {
-    return (
-      <main className="page main">
-        <p className="state">There is no program called “{dataset}”. <Link to="/">Back to every project</Link></p>
-      </main>
-    );
+    return <NotFound title="Project not found">There is no program called “{dataset}”.</NotFound>;
   }
   const current: Async<Envelope<ProjectDetail>> = state?.key === key ? state.value : { status: 'loading' };
   return (
     <main className="page main">
-      <p className="crumbs"><Link to="/">← Every project</Link></p>
+      <Breadcrumbs current="Project" className="mb-4 text-(--color-kapwa-text-support)" />
       <Await state={current} what="the project">
         {(env) => <ProjectView env={env} />}
       </Await>
@@ -58,7 +57,7 @@ function ProjectView({ env }: { env: Envelope<ProjectDetail> }) {
   const { config, overview, scope, client } = usePortal();
   const location = useLocation();
   const p = env.data;
-  useTitle(`${p.title} · ${shortNameOf(config)}`);
+  useTitle(`${p.title} | ${shortNameOf(config)}`);
 
   const ov = overview.status === 'ready' ? overview.value.data : null;
   const program = ov?.datasets.find((d) => d.key === p.dataset);
@@ -81,9 +80,9 @@ function ProjectView({ env }: { env: Envelope<ProjectDetail> }) {
 
   return (
     <article className="project">
-      <p className="eyebrow">
-        {program?.short ?? p.dataset.toUpperCase()}<span className="sep">·</span>FY 2027
-        {p.office && <><span className="sep">·</span>{p.office}</>}
+      <p className="muted small mb-1">
+        {program?.short ?? p.dataset.toUpperCase()}<Sep />FY 2027
+        {p.office && <><Sep />{p.office}</>}
       </p>
       <h1 className="project-h">{p.title}</h1>
       <div className="project-status">
@@ -94,6 +93,8 @@ function ProjectView({ env }: { env: Envelope<ProjectDetail> }) {
       <div className="project-grid">
         <section aria-labelledby="amounts-h">
           <h2 id="amounts-h" className="section-h">Amount in each version, with the page it is on</h2>
+          <Card>
+          <CardContent className="py-2 md:py-2">
           <table className="amounts">
             <tbody>
               {versions.map((v) => {
@@ -117,6 +118,8 @@ function ProjectView({ env }: { env: Envelope<ProjectDetail> }) {
               </tr>
             </tbody>
           </table>
+          </CardContent>
+          </Card>
           <p className="fine">
             The NEP and the House bill are two versions of one budget, so the amounts are compared, never added. Open the
             page to check the figure against the document itself.
@@ -126,18 +129,20 @@ function ProjectView({ env }: { env: Envelope<ProjectDetail> }) {
             <>
               <h3 className="sub-h">Notes on this line</h3>
               <ul className="flags">
-                {p.labels.flags.map((f) => <li key={f.code}>{f.label}{f.help ? <span className="muted"> {f.help}</span> : null}</li>)}
+                {p.labels.flags.map((f) => <li key={f.code}>{labelText(f.label)}{f.help ? <span className="muted"> {f.help}</span> : null}</li>)}
               </ul>
             </>
           )}
         </section>
 
         <aside className="project-side">
+          <Card>
+          <CardContent>
           <dl className="details">
             {details.filter(([, v]) => v).map(([k, v]) => (
               <div key={k}>
                 <dt className="label">{k}</dt>
-                <dd>{v}</dd>
+                <dd>{labelText(v!)}</dd>
               </div>
             ))}
             {p.lat != null && p.lon != null && (
@@ -161,27 +166,29 @@ function ProjectView({ env }: { env: Envelope<ProjectDetail> }) {
               </dd>
             </div>
           </dl>
+          </CardContent>
+          </Card>
 
-          <div className="report">
-            <p className="label">Seen this project on the ground?</p>
+          <div className="rounded-lg bg-(--color-kapwa-bg-surface-raised) p-4">
+            <p className="mb-1 font-bold">Seen this project on the ground?</p>
             {report ? (
-              <a className="button button-primary" href={report}>Report on this project ↗</a>
+              <a className="mt-2 inline-flex h-10 items-center justify-center rounded-md bg-(--color-kapwa-bg-brand-default) px-4 py-2 font-medium text-white shadow-xs transition-colors hover:bg-(--color-kapwa-bg-brand-hover)" href={report}>Report on this project <ArrowUpRight className="ml-1 size-4" aria-hidden="true" /></a>
             ) : (
-              <p className="small">
+              <p className="muted small">
                 Citizen reports will go to one place for every portal, budget.bettergov.ph. Reporting is not open yet.
               </p>
             )}
           </div>
 
-          <p className="small links">
+          <p className="small leading-loose">
             <External href={p.url}>This project on budget.bettergov.ph</External>
             <br />
             <External href={client.href(p.api_url)}>The API record (JSON)</External>
           </p>
         </aside>
-      </div>
 
-      <Disclaimers items={env.disclaimers} />
+        <Disclaimers items={env.disclaimers} />
+      </div>
     </article>
   );
 }

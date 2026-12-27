@@ -1,5 +1,6 @@
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { Footer, Masthead } from './components/Chrome';
+import { NotFound } from './components/PageFrame';
 import ScrollToTop from './components/ScrollToTop';
 import { configProblems } from './config';
 import { usePortal } from './lib/portal-context';
@@ -30,11 +31,7 @@ export default function App() {
         <Route path="/projects/:dataset/:id" element={<Project />} />
         <Route
           path="*"
-          element={
-            <main className="page main">
-              <p className="state">This page does not exist. <Link to="/">See every project</Link></p>
-            </main>
-          }
+          element={<NotFound title="Page not found">The page you are looking for does not exist. It may have been moved.</NotFound>}
         />
       </Routes>
       <Footer />

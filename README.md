@@ -149,10 +149,25 @@ district engineering office. To rebuild it after a design change, run the portal
 
 ## Stack
 
-React 19, TypeScript, Vite and React Router: the same as budget.bettergov.ph, with its
-type (Figtree, Inter, JetBrains Mono) and colours (`src/styles/theme.css`). Three runtime
-dependencies, about 95 KB gzipped. (`playwright-core`, a development dependency, is used only to
+React 19, TypeScript, Vite and React Router, with Tailwind CSS 4 and the
+[Kapwa](https://www.npmjs.com/package/@bettergov/kapwa) design system. About 110 KB of
+JavaScript, gzipped. (`playwright-core`, a development dependency, is used only to
 build the poster.)
+
+### Design
+
+This portal follows the design of [betterallen.org](https://betterallen.org)
+([source](https://github.com/xandreiAThome/betterallen), ADR 0003 and ADR 0008):
+
+- Kapwa comes first. Use its `Button`, tokens and type presets. Import the Card from
+  `src/components/Card.tsx`, not from Kapwa.
+- `src/styles/global.css` is the only style entrypoint. It maps the Kapwa brand colours
+  to the Allen palette. If the palette changes on the main site, change it here too.
+- `src/styles/app.css` holds the parts that Kapwa does not have: figures, filters, tables
+  and bars. It uses Kapwa tokens only.
+- Every page uses `PageFrame`, which gives the blue banner, the width and the spacing. A
+  project page has no banner: its title is beside the summary box.
+- The logos are `logo` and `logoOnDark` in `portal.config.ts`.
 
 ```text
 portal.config.ts      the one file a fork edits
@@ -161,7 +176,7 @@ src/api/              the API client and the response types it reads
 src/lib/scope.ts      config → the portal's 2027 projects, each with its reasons
 src/lib/gaa.ts        config → the 2020–2026 programs that name the places
 src/pages/            Projects (with offices and their districts), Enacted (2020–2026), Project, About
-src/styles/           theme tokens and layout
+src/styles/           tokens (global.css) and the portal's own parts (app.css)
 scripts/setup.ts      npm run setup
 scripts/check.ts      npm run check (exits non-zero on a broken config; use it in CI)
 scripts/build-poster.ts  npm run build:poster → docs/poster/
