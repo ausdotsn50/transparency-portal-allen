@@ -9,13 +9,15 @@
  * bill on the same ledger); lines whose two versions name different offices
  * are held out of them, as the API holds them out.
  */
+import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { DistrictCard, DistrictOffice, Envelope } from '../api/types';
 import { BRIDGE_GROUPS } from '../api/types';
-import { count, php, phpDelta, plural } from '../lib/format';
+import { count, php, phpDelta, plural, labelText } from '../lib/format';
 import { usePortal } from '../lib/portal-context';
 import type { QueryReport, ScopedProject } from '../lib/scope';
 import { Await, External } from './Bits';
+import { Card, CardContent } from './Card';
 
 interface DistrictRow {
   id: string;
@@ -92,18 +94,20 @@ function Offices({ list, queries, projects }: { list: Envelope<DistrictCard>[]; 
   const districtCount = new Set(offices.flatMap((o) => o.districts.map((d) => d.id)).concat(noOffice.map((c) => c.id))).size;
   const note = list[0]?.meta.representatives_note as string | undefined;
   const residualTerm = overview.status === 'ready' ? overview.value.data.terms.residual : undefined;
-  const credits = [...new Set(cards.flatMap((c) => (c.representative?.portrait ? [`${c.representative.portrait.attribution} · ${c.representative.portrait.license}`] : [])))];
+  const credits = [...new Set(cards.flatMap((c) => (c.representative?.portrait ? [`${c.representative.portrait.attribution} (${c.representative.portrait.license})`] : [])))];
 
   return (
     <>
-      <h2 id="offices-h" className="section-h">
-        {plural(offices.length, 'DPWH district engineering office')}, serving {plural(districtCount, 'legislative district')}
-      </h2>
-      <p className="section-lede">
-        DPWH lists its money by the district engineering office that does the work. Each office serves one or more legislative
-        districts, and a shared office’s money is never split between them. Representatives shown hold the seat in the 20th
-        Congress.{note && <> {note}</>}
-      </p>
+      <div className="section-intro">
+        <h2 id="offices-h" className="section-h">
+          {plural(offices.length, 'DPWH district engineering office')}, serving {plural(districtCount, 'legislative district')}
+        </h2>
+        <p className="section-lede">
+          DPWH lists its money by the district engineering office that does the work. Each office serves one or more legislative
+          districts, and a shared office’s money is never split between them. Representatives shown hold the seat in the 20th
+          Congress.{note && <> {note}</>}
+        </p>
+      </div>
 
       <div className={`ogrid${offices.length === 1 ? ' one' : ''}`}>
         {offices.map((o) => <Office key={o.office.id} view={o} />)}
@@ -114,11 +118,11 @@ function Offices({ list, queries, projects }: { list: Envelope<DistrictCard>[]; 
           No DPWH district office is listed for {noOffice.map((c) => c.label).join('; ')}.
         </p>
       )}
-      <p className="fine">
-        Office figures are its named projects in the 2027 NEP and the House bill, compared, never added.
-        {residualTerm && <> {residualTerm.term}: {residualTerm.meaning.charAt(0).toLowerCase() + residualTerm.meaning.slice(1)}</>}
-        {credits.length > 0 && <> Portraits: {credits.join('; ')}.</>}
-      </p>
+      <div className="fine notes">
+        <p>Office figures are its named projects in the 2027 NEP and the House bill, compared, never added.</p>
+        {residualTerm && <p>{residualTerm.term}: {residualTerm.meaning.charAt(0).toLowerCase() + residualTerm.meaning.slice(1)}</p>}
+        {credits.length > 0 && <p>Portraits: {credits.join('; ')}.</p>}
+      </div>
     </>
   );
 }
@@ -135,19 +139,20 @@ function Office({ view }: { view: OfficeView }) {
   const held = f?.office_change?.rows ?? 0;
 
   return (
-    <article className="ocard">
-      <header className="ocard-head">
+    <Card>
+      <CardContent className="ocard">
+      <header className="card-head">
         <div>
-          <p className="label">DPWH {office.kind_label.replace(/ \(DEO\)$/, '')}{office.region && <> · {office.region}</>}</p>
+          <p className="label">DPWH {office.kind_label.replace(/ \(DEO\)$/, '')}{office.region && <>, {office.region}</>}</p>
           <h3>{printed}</h3>
         </div>
-        <span className={`tag tier tier-${office.tier}`}>{office.tier_text}</span>
+        <span className={`tag tier tier-${office.tier}`}>{labelText(office.tier_text)}</span>
       </header>
 
       <dl className="ocard-figs">
         <div>
           <dt className="label">In this portal</dt>
-          <dd>{lines ? <Link to={filter()} className="ocard-lines">{plural(lines, 'line')} →</Link> : <span className="muted">none</span>}</dd>
+          <dd>{lines ? <Link to={filter()} className="text-link">{plural(lines, 'line')}<ArrowRight className="ml-1 inline size-[1em]" aria-hidden="true" /></Link> : <span className="muted">none</span>}</dd>
         </div>
         <div>
           <dt className="label">NEP</dt>
@@ -177,13 +182,13 @@ function Office({ view }: { view: OfficeView }) {
         {wholeNep != null && <> The whole office in the NEP: {php(wholeNep)}.</>}
         {unconfirmed > 0 && <> Includes {plural(unconfirmed, 'unconfirmed match', 'unconfirmed matches')} ({php(f?.annotations?.unconfirmed_php)}).</>}
         {held > 0 && <> {plural(held, 'line')} whose two versions name different offices {held === 1 ? 'is' : 'are'} not in these figures.</>}{' '}
-        <Link to={`/gaa#${office.id}`}>Its budget each year since 2020 →</Link>
+        <Link to={`/gaa#${office.id}`} className="text-link">Its budget each year since 2020<ArrowRight className="ml-1 inline size-[1em]" aria-hidden="true" /></Link>
       </p>
 
       <div className="ocard-districts">
         <p className="label">
           {districts.length === 1 ? 'Legislative district it serves' : `${districts.length} legislative districts it serves`}
-          {office.tier === 'B' && <> · shared, not split</>}
+          {office.tier === 'B' && <> (shared, not split)</>}
         </p>
         <ul>
           {districts.map((d) => <District key={d.id} row={d} />)}
@@ -195,7 +200,8 @@ function Office({ view }: { view: OfficeView }) {
           This portal lists only this office’s lines that name its place. <External href={office.projects_url}>All of them</External>
         </p>
       )}
-    </article>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -209,7 +215,7 @@ function District({ row }: { row: DistrictRow }) {
           className="odistrict-photo"
           src={portrait.url}
           alt={`Portrait of ${rep?.name ?? row.label}`}
-          title={`${portrait.attribution} · ${portrait.license} · ${portrait.source_url}`}
+          title={`${portrait.attribution} (${portrait.license}), ${portrait.source_url}`}
           width="40"
           height="50"
           loading="lazy"

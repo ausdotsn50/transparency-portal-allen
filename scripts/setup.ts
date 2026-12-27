@@ -148,7 +148,7 @@ async function main() {
       matches = offices.filter((o) => o.name.toLowerCase().includes(q));
       if (!matches.length) console.log('  No office matches. Try the province or city name.');
     }
-    const office = await pick(matches, (o) => `${o.name} · Tier ${o.tier} · serves ${o.districts.map((d) => d.label).join('; ')}`, 'office');
+    const office = await pick(matches, (o) => `${o.name}, Tier ${o.tier}, serves ${o.districts.map((d) => d.label).join('; ')}`, 'office');
     const printed = await printedOfficeName(office.id, office.districts[0].id);
     name = printed;
     shortName = office.name;

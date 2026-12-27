@@ -10,8 +10,11 @@ export default defineConfig({
   name: "Allen, Northern Samar",
   shortName: "Allen",
   operator: {
-    name: "BetterAllen.org"
+    name: "BetterAllen.org",
+    url: "https://betterallen.org"
   },
+  logo: "/brand/betterallen_navbar.webp",
+  logoOnDark: "/brand/betterallen_navbar_white_text.webp",
   scope: {
     offices: [],
     places: [

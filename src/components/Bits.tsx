@@ -1,6 +1,9 @@
+import { Button } from '@bettergov/kapwa/button';
+import { ArrowUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { BridgeGroup, Disclaimer } from '../api/types';
 import type { Async } from '../lib/portal-context';
+import { labelText } from '../lib/format';
 import { usePortal } from '../lib/portal-context';
 import type { Reason } from '../lib/scope';
 
@@ -9,7 +12,7 @@ export function StatusChip({ group, label, held }: { group: BridgeGroup; label: 
   return (
     <span className="status">
       <span className={`status-dot g-${group}`} aria-hidden="true" />
-      <span>{label}</span>
+      <span>{labelText(label)}</span>
       {held && (
         <span className="tag tag-warn" title="Unconfirmed match: the pairing is fuzzy or ambiguous.">
           unconfirmed match
@@ -36,16 +39,14 @@ export function ReasonTags({ reasons }: { reasons: Reason[] }) {
 }
 
 /** The API's disclaimers, verbatim: printed from the response, so the wording cannot drift. */
-export function Disclaimers({ items, compact }: { items: Disclaimer[]; compact?: boolean }) {
+export function Disclaimers({ items }: { items: Disclaimer[] }) {
   if (!items.length) return null;
   return (
-    <aside className={`disclaimers${compact ? ' compact' : ''}`} aria-label="Disclaimers">
+    <aside className="disclaimers" aria-label="Disclaimers">
       {items.map((d) => (
         <p key={d.id}>
           <strong>{d.title}</strong> {d.body}{' '}
-          <a href={d.restrictions_url ?? d.url} target="_blank" rel="noopener">
-            Read more ↗
-          </a>
+          <External href={d.restrictions_url ?? d.url}>Read more</External>
         </p>
       ))}
     </aside>
@@ -68,17 +69,22 @@ export function Await<T>({ state, children, what }: { state: Async<T>; children:
       <p>
         <strong>Could not load {what}.</strong> {state.error.message}
       </p>
-      <button type="button" className="button" onClick={retry}>
+      <Button type="button" variant="outline" onClick={retry}>
         Try again
-      </button>
+      </Button>
     </div>
   );
 }
 
+/** Between two short facts on one line. In a sentence, use normal punctuation. */
+export function Sep() {
+  return <span className="sep" aria-hidden="true">|</span>;
+}
+
 export function External({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noopener">
-      {children} <span aria-hidden="true">↗</span>
+    <a href={href} target="_blank" rel="noopener" className="text-link">
+      {children}<ArrowUpRight className="ml-1 inline size-[1em]" aria-hidden="true" />
     </a>
   );
 }

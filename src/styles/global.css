@@ -1,0 +1,61 @@
+/* =============================================================
+   The one style entrypoint. Kapwa (the BetterGov design system)
+   gives the tokens, type presets and components; the block below
+   maps its brand scale onto the Allen palette, exactly as
+   betterallen.org does (src/styles/global.css there). Change the
+   palette in both places, or the two sites drift apart.
+   ============================================================= */
+@import '@bettergov/kapwa/styles';
+@import '@fontsource-variable/inter';
+@import './app.css' layer(components);
+
+@source '../../node_modules/@bettergov/kapwa/dist';
+
+@theme {
+  --font-sans: var(--font-kapwa-sans);
+  --font-mono: var(--font-kapwa-mono);
+
+  --color-kapwa-brand-50: #e0f4fb;
+  --color-kapwa-brand-100: #aaddf4;
+  --color-kapwa-brand-200: #6ec3ec;
+  --color-kapwa-brand-300: #36a8e0;
+  --color-kapwa-brand-400: #138fd0;
+  --color-kapwa-brand-500: #0a75b8;
+  --color-kapwa-brand-600: #085e9a;
+  --color-kapwa-brand-700: #064a7a;
+  --color-kapwa-brand-800: #04375c;
+  --color-kapwa-brand-900: #022540;
+  --color-kapwa-brand-950: #011627;
+}
+
+:root {
+  --font-kapwa-sans:
+    'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, sans-serif;
+  --font-kapwa-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Primary actions are Allen #0a75b8. */
+  --color-kapwa-bg-brand-default: var(--color-kapwa-brand-500);
+  --color-kapwa-bg-brand-hover: var(--color-kapwa-brand-600);
+  --color-kapwa-bg-brand-active: var(--color-kapwa-brand-700);
+  /* Kapwa's own link blue is below the 4.5:1 contrast of WCAG AA. */
+  --color-kapwa-text-link: var(--color-kapwa-brand-600);
+  --color-kapwa-text-link-hover: var(--color-kapwa-brand-700);
+  --color-kapwa-text-link-visited: var(--color-kapwa-brand-800);
+  --color-kapwa-border-focus: var(--color-kapwa-brand-500);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-kapwa-sans);
+    /* #offices and #projects links stop below the sticky header. */
+    scroll-padding-top: --spacing(20);
+  }
+  button:not(:disabled), select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-kapwa-border-focus); outline-offset: 2px; }
+}
+
+#root { min-height: 100svh; display: flex; flex-direction: column; }
+
+/* The page behind the open menu. */
+dialog::backdrop { background: rgba(2, 37, 64, 0.5); }
